@@ -141,31 +141,6 @@ function aliases(names, schemaTypes, declaration, scalars, arrayOf) {
 }
 
 const MAX_LINE_LENGTH = 100;
-const OPTIONAL_PREFIX = "Optional[";
-
-// Each Optional[X] written X | None, X possibly holding brackets itself (e.g. Optional[list[GeodeId]])
-function withUnionOptionals(code) {
-  let result = code;
-  for (
-    let start = result.indexOf(OPTIONAL_PREFIX);
-    start !== -1;
-    start = result.indexOf(OPTIONAL_PREFIX)
-  ) {
-    let depth = 1;
-    let end = start + OPTIONAL_PREFIX.length;
-    while (depth > 0 && end < result.length) {
-      if (result[end] === "[") {
-        depth += 1;
-      } else if (result[end] === "]") {
-        depth -= 1;
-      }
-      end += 1;
-    }
-    const inner = result.slice(start + OPTIONAL_PREFIX.length, end - 1);
-    result = `${result.slice(0, start)}${inner} | None${result.slice(end)}`;
-  }
-  return result;
-}
 
 // An import line as ruff formats it: one name per line when it is too long
 function formattedImport(line) {
@@ -181,10 +156,11 @@ function formattedImport(line) {
 function pythonModule(classes, aliasDeclarations, sharedImports, layer, names) {
   const typingNames = (/^from typing import (.*)$/m.exec(classes)?.[1] ?? "")
     .split(", ")
-    .filter((name) => name && name !== "List" && name !== "Optional");
-  const body = withUnionOptionals(
-    classes.replaceAll(/^(?:from|import) .*\n/gm, "").replaceAll(/\bList\[/g, "list["),
-  ).trim();
+    .filter((name) => name && name !== "List");
+  const body = classes
+    .replaceAll(/^(?:from|import) .*\n/gm, "")
+    .replaceAll(/\bList\[/g, "list[")
+    .trim();
   // The imports of the dataclasses, when the package defines some
   const hasClasses = body.length > 0;
   const standardImports = [
