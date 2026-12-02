@@ -142,12 +142,40 @@ function unionKey(union) {
 }
 
 // The fields of a dataclass, whatever its typing style (List or list)
+const OPTIONAL_PREFIX = "Optional[";
+
+// Each Optional[X] written X | None, X possibly holding brackets itself (e.g. Optional[list[GeodeId]])
+function withUnionOptionals(code) {
+  let result = code;
+  for (
+    let start = result.indexOf(OPTIONAL_PREFIX);
+    start !== -1;
+    start = result.indexOf(OPTIONAL_PREFIX)
+  ) {
+    let depth = 1;
+    let end = start + OPTIONAL_PREFIX.length;
+    while (depth > 0 && end < result.length) {
+      if (result[end] === "[") {
+        depth += 1;
+      } else if (result[end] === "]") {
+        depth -= 1;
+      }
+      end += 1;
+    }
+    const inner = result.slice(start + OPTIONAL_PREFIX.length, end - 1);
+    result = `${result.slice(0, start)}${inner} | None${result.slice(end)}`;
+  }
+  return result;
+}
+
 function dataclassKey(body) {
   return body
     .split("\n")
     .map((line) => /^ {4}(\w+): (.+)$/.exec(line))
     .filter((match) => match !== null)
-    .map(([, field, type]) => `${field}: ${type.replaceAll(/\bList\[/g, "list[")}`)
+    .map(
+      ([, field, type]) => `${field}: ${withUnionOptionals(type.replaceAll(/\bList\[/g, "list["))}`,
+    )
     .toSorted()
     .join("\n");
 }
@@ -595,4 +623,4 @@ function loadSchemaTypes(packageDir) {
   };
 }
 
-export { inlineFieldComments, loadSchemaTypes };
+export { inlineFieldComments, loadSchemaTypes, withUnionOptionals };
