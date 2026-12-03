@@ -211,7 +211,10 @@ async function generatePythonFile(folderPath, filename, jsonData, fileContent) {
   }
   fs.writeFileSync(
     path.join(folderPath, filename + ".py"),
-    sharedTypes.useSharedPythonTypes(pythonContent),
+    sharedTypes.useSharedPythonTypes(
+      pythonContent,
+      new Set([quicktypeName(filename), quicktypeName(`${filename}_response`)]),
+    ),
   );
 }
 

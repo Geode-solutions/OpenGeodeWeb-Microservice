@@ -461,6 +461,13 @@ function loadSchemaTypes(packageDir) {
       ).map(({ name, layer, key }) => [name, { key, module: layer.pythonModule }]),
     ]);
 
+    // The shared Python dataclasses by their fields, when no other shared dataclass has the same ones
+    const pythonSharedByKey = new Map(
+      [...Map.groupBy([...pythonKeys], ([, { key }]) => key)]
+        .filter(([, sharedOfKey]) => sharedOfKey.length === 1)
+        .map(([key, [[name, { module }]]]) => [key, { name, module }]),
+    );
+
     // Removes the declarations of the shared types (each shared one of its declarations), renaming their uses
     // The kept names stay declared, as aliases of their shared type (e.g. a response that is a Point3D)
     function replaceDeclarations(content, declarations, sharedOf, used, keptNames = new Set()) {
@@ -545,7 +552,8 @@ function loadSchemaTypes(packageDir) {
 
     // Quicktype declares its own Enum or dataclass for each shared type, named after its title: import the shared
     // One instead when it is the same type (the enums are Literal types, so the values stay plain strings)
-    function useSharedPythonTypes(content) {
+    // The kept names (the params and response classes of the route) are only matched by name, never by fields
+    function useSharedPythonTypes(content, keptNames = new Set()) {
       const used = [];
       const enums = (text) =>
         [...text.matchAll(PYTHON_ENUM_PATTERN)].map(([declaration, name, body]) => ({
@@ -569,11 +577,14 @@ function loadSchemaTypes(packageDir) {
         },
         used,
       );
+      // Quicktype names a shared type used by several fields of a schema after each field (e.g. CornersColorClass
+      // For a ColorRGB): a dataclass not named like a shared type is still one when it has exactly its fields
       const sameType = ({ name, key }) => {
         const shared = pythonKeys.get(name);
-        return shared !== undefined && shared.key === key
-          ? { name, module: shared.module }
-          : undefined;
+        if (shared !== undefined) {
+          return shared.key === key ? { name, module: shared.module } : undefined;
+        }
+        return keptNames.has(name) ? undefined : pythonSharedByKey.get(key);
       };
       let result = replaceDeclarations(
         withAliases,
