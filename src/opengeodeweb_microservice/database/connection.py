@@ -43,7 +43,9 @@ def init_database(db_path: Path = DATABASE_FILENAME, *, create_tables: bool = Tr
         Base.metadata.create_all(_state.engine)
         logger.info("Database tables created for %s", db_path)
     else:
-        logger.info("Database connected (tables not created) for %s", db_path)
+        # Runtime state, not project data: also created in the database of an older project
+        Base.metadata.tables["background_tasks"].create(_state.engine, checkfirst=True)
+        logger.info("Database connected (only background_tasks ensured) for %s", db_path)
 
 
 def close_database() -> None:
@@ -60,3 +62,10 @@ def get_session() -> Session:
     if _state.scoped_session_registry is None:
         raise DatabaseNotInitializedError
     return _state.scoped_session_registry()
+
+
+def new_session() -> Session:
+    """New session independent of the scoped session of the thread: the caller closes it."""
+    if _state.engine is None:
+        raise DatabaseNotInitializedError
+    return Session(_state.engine)
