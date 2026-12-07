@@ -4,8 +4,13 @@ from typing import get_args
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from opengeodeweb_microservice.database.connection import get_session
+from opengeodeweb_microservice.database.connection import (
+    ProjectSession,
+    get_session,
+    new_session,
+)
 from opengeodeweb_microservice.database.data import Data
 from opengeodeweb_microservice.database.data_types import (
     GeodeImageType,
@@ -17,6 +22,7 @@ from opengeodeweb_microservice.database.data_types import (
     _flatten_literal_args,
     geode_object_type,
 )
+from tests.background_task_helpers import in_worker_thread
 
 # The generated files ship with the npm package, not the Python one: read them from the sources
 DATABASE_DIR = Path(__file__).parents[1] / "src" / "opengeodeweb_microservice" / "database"
@@ -137,3 +143,14 @@ def test_generated_data_types_have_image() -> None:
         in declarations
     )
     assert 'export type ViewerObjectType = "image" | "mesh" | "model";' in declarations
+
+
+def test_scoped_sessions_are_project_sessions() -> None:
+    assert isinstance(get_session(), ProjectSession)
+    assert in_worker_thread(lambda: isinstance(get_session(), ProjectSession))
+
+
+def test_new_session_is_not_a_project_session() -> None:
+    with new_session() as session:
+        assert isinstance(session, Session)
+        assert not isinstance(session, ProjectSession)
