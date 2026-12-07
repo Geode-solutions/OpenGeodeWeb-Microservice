@@ -19,10 +19,14 @@ class DatabaseNotInitializedError(RuntimeError):
         super().__init__("Database not initialized. Call init_database() first.")
 
 
+class ProjectSession(Session):
+    """Sessions of the project scoped registry, returned by get_session()"""
+
+
 @dataclass
 class _DatabaseState:
     engine: Engine | None = None
-    scoped_session_registry: scoped_session[Session] | None = None
+    scoped_session_registry: scoped_session[ProjectSession] | None = None
 
 
 _state = _DatabaseState()
@@ -38,7 +42,9 @@ def init_database(db_path: Path = DATABASE_FILENAME, *, create_tables: bool = Tr
         connect_args={"check_same_thread": False},
     )
     logger.info("Database engine created for %s", db_path)
-    _state.scoped_session_registry = scoped_session(sessionmaker(bind=_state.engine))
+    _state.scoped_session_registry = scoped_session(
+        sessionmaker(bind=_state.engine, class_=ProjectSession)
+    )
     if create_tables:
         Base.metadata.create_all(_state.engine)
         logger.info("Database tables created for %s", db_path)
@@ -56,7 +62,19 @@ def close_database() -> None:
     _state.scoped_session_registry = None
 
 
-def get_session() -> Session:
+def get_engine() -> Engine:
+    """Engine of the project database; DatabaseNotInitializedError if not open (init_database)."""
+    if _state.engine is None:
+        raise DatabaseNotInitializedError
+    return _state.engine
+
+
+def get_session() -> ProjectSession:
     if _state.scoped_session_registry is None:
         raise DatabaseNotInitializedError
     return _state.scoped_session_registry()
+
+
+def new_session() -> Session:
+    """New session independent of the scoped session of the thread: the caller closes it."""
+    return Session(get_engine())
