@@ -63,6 +63,7 @@ def close_database() -> None:
 
 
 def get_engine() -> Engine:
+    """Engine of the project database; DatabaseNotInitializedError if not open (init_database)."""
     if _state.engine is None:
         raise DatabaseNotInitializedError
     return _state.engine
