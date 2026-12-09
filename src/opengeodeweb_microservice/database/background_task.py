@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Table
     from sqlalchemy.sql import Executable
 
-BackgroundTaskKind = Literal["save_native"]
+BackgroundTaskKind = Literal["save_native", "save_light_viewable"]
 BackgroundTaskState = Literal["pending", "failed"]
 
 

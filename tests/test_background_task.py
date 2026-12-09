@@ -47,7 +47,7 @@ def _ids(tasks: list[BackgroundTask]) -> set[str]:
 
 
 def test_background_task_types() -> None:
-    assert get_args(BackgroundTaskKind) == ("save_native",)
+    assert get_args(BackgroundTaskKind) == ("save_native", "save_light_viewable")
     assert get_args(BackgroundTaskState) == ("pending", "failed")
 
 
@@ -95,6 +95,15 @@ def test_background_task_start_again_replaces_row() -> None:
     assert third.id not in {first_id, second.id, failed_id}
     assert _rows(get_session()) == [(third.id, "pending", None)]
     assert third.owner == "other-owner"
+
+
+@pytest.mark.usefixtures("clean_database")
+def test_background_tasks_of_other_kinds_are_kept_and_read_apart() -> None:
+    native = BackgroundTask.start(DATA_ID, "save_native", OWNER)
+    light = BackgroundTask.start(DATA_ID, "save_light_viewable", OWNER)
+    get_session().commit()
+    assert _ids(BackgroundTask.read_committed("save_native", [DATA_ID])) == {native.id}
+    assert _ids(BackgroundTask.read_committed("save_light_viewable", [DATA_ID])) == {light.id}
 
 
 @pytest.mark.usefixtures("clean_database")
