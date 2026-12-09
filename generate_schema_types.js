@@ -141,6 +141,7 @@ function aliases(names, schemaTypes, declaration, scalars, arrayOf) {
 }
 
 const MAX_LINE_LENGTH = 100;
+
 // An import line as ruff formats it: one name per line when it is too long
 function formattedImport(line) {
   if (line.length <= MAX_LINE_LENGTH) {

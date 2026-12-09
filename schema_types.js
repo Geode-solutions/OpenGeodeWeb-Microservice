@@ -141,7 +141,6 @@ function unionKey(union) {
     .join(" | ");
 }
 
-// The fields of a dataclass, whatever its typing style (List or list)
 const OPTIONAL_PREFIX = "Optional[";
 
 // Each Optional[X] written X | None, X possibly holding brackets itself (e.g. Optional[list[GeodeId]])
@@ -168,6 +167,7 @@ function withUnionOptionals(code) {
   return result;
 }
 
+// The fields of a dataclass, whatever its typing style (List or list)
 function dataclassKey(body) {
   return body
     .split("\n")
