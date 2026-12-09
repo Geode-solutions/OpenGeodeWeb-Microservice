@@ -1,0 +1,30 @@
+{
+  "Color": {
+    "type": "object",
+    "properties": {
+      "red": { "type": "integer" },
+      "green": { "type": "integer" },
+      "blue": { "type": "integer" }
+    },
+    "required": ["red", "green", "blue"],
+    "additionalProperties": false
+  },
+  "Size": {
+    "type": "object",
+    "properties": {
+      "width": { "type": "number" },
+      "height": { "type": "number" }
+    },
+    "required": ["width", "height"],
+    "additionalProperties": false
+  },
+  "Extent": {
+    "type": "object",
+    "properties": {
+      "width": { "type": "number" },
+      "height": { "type": "number" }
+    },
+    "required": ["width", "height"],
+    "additionalProperties": false
+  }
+}
