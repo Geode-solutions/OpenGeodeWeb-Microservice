@@ -167,6 +167,22 @@ function withUnionOptionals(code) {
   return result;
 }
 
+// A generated route module: optional fields written X | None, without the then unused typing import, and each
+// Exported name once (quicktype names a shared type after each field using it, all renamed to the shared type)
+function routePythonModule(code) {
+  const typingNames = (/^from typing import (.*)$/m.exec(code)?.[1] ?? "")
+    .split(", ")
+    .filter((name) => name && name !== "Optional");
+  const typingImport =
+    typingNames.length > 0 ? `from typing import ${typingNames.join(", ")}\n` : "";
+  return withUnionOptionals(code)
+    .replace(/^from typing import .*\n/m, typingImport)
+    .replace(/^__all__ = \[(.*)\]$/m, (_line, names) => {
+      const uniqueNames = [...new Set(names.split(", "))];
+      return `__all__ = [${uniqueNames.join(", ")}]`;
+    });
+}
+
 // The fields of a dataclass, whatever its typing style (List or list)
 function dataclassKey(body) {
   return body
@@ -634,4 +650,4 @@ function loadSchemaTypes(packageDir) {
   };
 }
 
-export { inlineFieldComments, loadSchemaTypes, withUnionOptionals };
+export { inlineFieldComments, loadSchemaTypes, routePythonModule, withUnionOptionals };

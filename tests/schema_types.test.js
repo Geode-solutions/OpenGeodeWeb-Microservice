@@ -5,7 +5,7 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 // Local imports
-import { loadSchemaTypes } from "../schema_types.js";
+import { loadSchemaTypes, routePythonModule, withUnionOptionals } from "../schema_types.js";
 
 const FIXTURE_PACKAGE = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -53,6 +53,8 @@ class SetColors(DataClassJsonMixin):
     corners: CornersColorClass
     lines: LinesColorClass
 
+
+__all__ = ["CornersColorClass", "LinesColorClass", "SetColors"]
 `;
 const SHARED = useSharedPythonTypes(ROUTE_MODULE, new Set(["SetColors"]));
 
@@ -74,5 +76,34 @@ describe("shared Python types matched by their fields", () => {
 
   test("a dataclass with the field names of a shared type but other types stays declared", () => {
     assert.match(SHARED, /^class WeightClass\(/m);
+  });
+});
+
+describe("route Python modules", () => {
+  test("each exported name is listed once", () => {
+    assert.match(routePythonModule(SHARED), /^__all__ = \["Color", "SetColors"\]$/m);
+  });
+
+  test("optional fields are written X | None, without the Optional import", () => {
+    const module = routePythonModule(
+      "from typing import Optional, List\n\n    ids: Optional[List[GeodeId]] = None\n",
+    );
+    assert.equal(module, "from typing import List\n\n    ids: List[GeodeId] | None = None\n");
+  });
+
+  test("the typing import is dropped once it imports nothing", () => {
+    const module = routePythonModule(
+      "from typing import Optional\n\n    name: Optional[str] = None\n",
+    );
+    assert.equal(module, "\n    name: str | None = None\n");
+  });
+});
+
+describe("union optionals", () => {
+  test("nested brackets stay inside the union", () => {
+    assert.equal(
+      withUnionOptionals("Optional[dict[str, list[int]]]"),
+      "dict[str, list[int]] | None",
+    );
   });
 });
