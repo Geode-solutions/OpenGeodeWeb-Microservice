@@ -4,17 +4,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, get_args
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError
-from sqlalchemy.orm import Session
 
-from opengeodeweb_microservice.database import background_task
 from opengeodeweb_microservice.database.background_task import (
     BackgroundTask,
     BackgroundTaskKind,
     BackgroundTaskState,
 )
-from opengeodeweb_microservice.database.base import Base
 from opengeodeweb_microservice.database.connection import (
     DatabaseNotInitializedError,
     close_database,
@@ -27,23 +24,17 @@ from tests.background_task_helpers import (
     OWNER,
     RUNNERS,
     committed_row,
+    datas_only_database,
     in_worker_thread,
     set_updated_at,
     start_committed,
     table_names,
+    task_ids,
+    task_rows,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
-
-
-def _rows(session: Session) -> list[tuple[str, str, str | None]]:
-    rows = session.scalars(select(BackgroundTask)).all()
-    return [(row.id, row.state, row.error) for row in rows]
-
-
-def _ids(tasks: list[BackgroundTask]) -> set[str]:
-    return {task.id for task in tasks}
+    from collections.abc import Callable
 
 
 def test_background_task_types() -> None:
@@ -93,7 +84,7 @@ def test_background_task_start_again_replaces_row() -> None:
     third = BackgroundTask.start(DATA_ID, "save_native", "other-owner")
     get_session().commit()
     assert third.id not in {first_id, second.id, failed_id}
-    assert _rows(get_session()) == [(third.id, "pending", None)]
+    assert task_rows(get_session()) == [(third.id, "pending", None)]
     assert third.owner == "other-owner"
 
 
@@ -134,15 +125,15 @@ def test_background_task_old_api_is_removed() -> None:
 
 
 @pytest.mark.usefixtures("clean_database")
-def test_background_task_read_committed_by_kind_and_data_ids() -> None:
+def test_background_task_read_committed_by_kind_and_datatask_ids() -> None:
     assert BackgroundTask.read_committed("save_native", None) == []
     task_id = start_committed(DATA_ID)
     other_id = start_committed(OTHER_DATA_ID)
     BackgroundTask.record_failed(other_id, "error")
 
-    assert _ids(BackgroundTask.read_committed("save_native", None)) == {task_id, other_id}
-    assert _ids(BackgroundTask.read_committed("save_native", [DATA_ID])) == {task_id}
-    assert _ids(BackgroundTask.read_committed("save_native", {DATA_ID, OTHER_DATA_ID})) == {
+    assert task_ids(BackgroundTask.read_committed("save_native", None)) == {task_id, other_id}
+    assert task_ids(BackgroundTask.read_committed("save_native", [DATA_ID])) == {task_id}
+    assert task_ids(BackgroundTask.read_committed("save_native", {DATA_ID, OTHER_DATA_ID})) == {
         task_id,
         other_id,
     }
@@ -151,7 +142,7 @@ def test_background_task_read_committed_by_kind_and_data_ids() -> None:
 
 
 @pytest.mark.usefixtures("clean_database")
-def test_background_task_read_committed_returns_detached_loaded_rows() -> None:
+def test_background_task_read_committed_returns_detached_loadedtask_rows() -> None:
     task_id = start_committed(DATA_ID)
     BackgroundTask.record_failed(task_id, "File not written")
 
@@ -169,15 +160,15 @@ def test_background_task_read_committed_returns_detached_loaded_rows() -> None:
 
 
 @pytest.mark.usefixtures("clean_database")
-def test_background_task_read_committed_ignores_caller_uncommitted_rows() -> None:
+def test_background_task_read_committed_ignores_caller_uncommittedtask_rows() -> None:
     committed_id = start_committed(DATA_ID)
     uncommitted = BackgroundTask.start(OTHER_DATA_ID, "save_native", OWNER)
     BackgroundTask.delete_of_data(DATA_ID)
     session = get_session()
 
     rows = BackgroundTask.read_committed("save_native", None)
-    assert _ids(rows) == {committed_id}
-    assert _ids(list(session.scalars(select(BackgroundTask)))) == {uncommitted.id}
+    assert task_ids(rows) == {committed_id}
+    assert task_ids(list(session.scalars(select(BackgroundTask)))) == {uncommitted.id}
     assert all(row not in session for row in rows)
     session.rollback()
 
@@ -187,18 +178,6 @@ def test_background_task_read_committed_from_another_thread() -> None:
     task_id = start_committed(DATA_ID)
     rows = in_worker_thread(lambda: BackgroundTask.read_committed("save_native", [DATA_ID]))
     assert [(row.id, row.owner, row.state) for row in rows] == [(task_id, OWNER, "pending")]
-
-
-@pytest.fixture
-def short_timeout_sessions(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """New sessions of the module with a short busy timeout, yields the database path"""
-    db_path = get_session().get_bind().engine.url.database
-    assert db_path is not None
-    # Short busy timeout: fail fast instead of waiting the default 5 s
-    engine = create_engine(f"sqlite:///{db_path}", connect_args={"timeout": 0.1})
-    monkeypatch.setattr(background_task, "new_session", lambda: Session(engine))
-    yield Path(db_path)
-    engine.dispose()
 
 
 @pytest.mark.usefixtures("clean_database")
@@ -214,7 +193,7 @@ def test_background_task_read_committed_raises_when_database_is_locked(
     finally:
         lock.rollback()
         lock.close()
-    assert _ids(BackgroundTask.read_committed("save_native", None)) == {task_id}
+    assert task_ids(BackgroundTask.read_committed("save_native", None)) == {task_id}
 
 
 @pytest.mark.usefixtures("clean_database", "reopen_database")
@@ -323,7 +302,7 @@ def test_background_task_finalization_of_unknown_task() -> None:
     task_id = start_committed(DATA_ID)
     BackgroundTask.record_finished("unknown")
     BackgroundTask.record_failed("unknown", "error")
-    assert _rows(get_session()) == [(task_id, "pending", None)]
+    assert task_rows(get_session()) == [(task_id, "pending", None)]
 
 
 @pytest.mark.usefixtures("clean_database", "reopen_database")
@@ -341,17 +320,10 @@ def test_background_task_finalization_with_closed_database() -> None:
     ] == [(task_id, "pending", None)]
 
 
-def _datas_only_database(db_path: Path) -> None:
-    engine = create_engine(f"sqlite:///{db_path}")
-    Base.metadata.tables["datas"].create(engine)
-    engine.dispose()
-    assert table_names(db_path) == ["datas"]
-
-
 @pytest.mark.usefixtures("clean_database", "reopen_database")
 def test_init_database_without_tables_on_datas_only_file(tmp_path: Path) -> None:
     db_path = tmp_path / "project.db"
-    _datas_only_database(db_path)
+    datas_only_database(db_path)
     close_database()
     init_database(db_path, create_tables=False)
     get_session().connection()
@@ -378,7 +350,7 @@ def test_init_database_with_tables_creates_background_tasks(tmp_path: Path) -> N
 @pytest.mark.usefixtures("clean_database", "reopen_database")
 def test_background_task_ensure_table_creates_only_background_tasks(tmp_path: Path) -> None:
     db_path = tmp_path / "project.db"
-    _datas_only_database(db_path)
+    datas_only_database(db_path)
     close_database()
     init_database(db_path, create_tables=False)
 
@@ -387,7 +359,7 @@ def test_background_task_ensure_table_creates_only_background_tasks(tmp_path: Pa
     task_id = start_committed(DATA_ID)
     BackgroundTask.ensure_table()
     assert table_names(db_path) == ["background_tasks", "datas"]
-    assert _ids(BackgroundTask.read_committed("save_native", None)) == {task_id}
+    assert task_ids(BackgroundTask.read_committed("save_native", None)) == {task_id}
 
 
 @pytest.mark.usefixtures("clean_database", "reopen_database")
