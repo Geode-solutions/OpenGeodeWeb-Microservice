@@ -93,8 +93,8 @@ def test_background_tasks_of_other_kinds_are_kept_and_read_apart() -> None:
     native = BackgroundTask.start(DATA_ID, "save_native", OWNER)
     light = BackgroundTask.start(DATA_ID, "save_light_viewable", OWNER)
     get_session().commit()
-    assert _ids(BackgroundTask.read_committed("save_native", [DATA_ID])) == {native.id}
-    assert _ids(BackgroundTask.read_committed("save_light_viewable", [DATA_ID])) == {light.id}
+    assert task_ids(BackgroundTask.read_committed("save_native", [DATA_ID])) == {native.id}
+    assert task_ids(BackgroundTask.read_committed("save_light_viewable", [DATA_ID])) == {light.id}
 
 
 @pytest.mark.usefixtures("clean_database")
