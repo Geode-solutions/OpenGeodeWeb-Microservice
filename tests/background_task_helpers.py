@@ -2,14 +2,17 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 import pytest
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, select
 
 from opengeodeweb_microservice.database.background_task import BackgroundTask
+from opengeodeweb_microservice.database.base import Base
 from opengeodeweb_microservice.database.connection import get_session
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from sqlalchemy.orm import Session
 
 DATA_ID = "a" * 32
 OTHER_DATA_ID = "b" * 32
@@ -42,6 +45,22 @@ def table_names(db_path: Path) -> list[str]:
         return sorted(inspect(engine).get_table_names())
     finally:
         engine.dispose()
+
+
+def datas_only_database(db_path: Path) -> None:
+    engine = create_engine(f"sqlite:///{db_path}")
+    Base.metadata.tables["datas"].create(engine)
+    engine.dispose()
+    assert table_names(db_path) == ["datas"]
+
+
+def task_rows(session: Session) -> list[tuple[str, str, str | None]]:
+    rows = session.scalars(select(BackgroundTask)).all()
+    return [(row.id, row.state, row.error) for row in rows]
+
+
+def task_ids(tasks: list[BackgroundTask]) -> set[str]:
+    return {task.id for task in tasks}
 
 
 def in_calling_thread[T](function: Callable[[], T]) -> T:

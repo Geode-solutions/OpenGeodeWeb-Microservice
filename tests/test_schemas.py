@@ -1,5 +1,4 @@
 import json
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import fastjsonschema
@@ -12,6 +11,7 @@ from opengeodeweb_microservice.schemas import (
     get_schemas_dict,
     load_schema,
 )
+from tests.schemas_helpers import Inner, Outer
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -23,25 +23,13 @@ def test_error_response_matches_error_schema() -> None:
     validate(ErrorResponse(code=500, name="Internal Server Error", description="boom").to_dict())
 
 
-@dataclass
-class _Inner:
-    values: list[int]
-
-
-@dataclass
-class _Outer:
-    name: str
-    content: str
-    inner: _Inner
-
-
 def test_format_dataclass_truncates_long_values() -> None:
     text = format_dataclass(
-        _Outer(name="short", content="x" * 1000, inner=_Inner(values=list(range(500)))),
+        Outer(name="short", content="x" * 1000, inner=Inner(values=list(range(500)))),
         max_length=20,
     )
-    assert text.startswith("_Outer(name='short', content='xxxxxxxxxxxxxxxxxxx... (str, len=1000)")
-    assert "inner=_Inner(values=[0, 1, 2, 3, 4, 5, 6... (list, len=500))" in text
+    assert text.startswith("Outer(name='short', content='xxxxxxxxxxxxxxxxxxx... (str, len=1000)")
+    assert "inner=Inner(values=[0, 1, 2, 3, 4, 5, 6... (list, len=500))" in text
 
 
 def test_load_schema_resolves_the_shared_types(tmp_path: Path) -> None:
