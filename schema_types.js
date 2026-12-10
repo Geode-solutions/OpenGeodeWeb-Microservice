@@ -489,8 +489,10 @@ function loadSchemaTypes(packageDir) {
   function inheritedKeys(sourceLayers, fileOf, pattern, keyOf) {
     const bodies = new Map();
     for (const layer of sourceLayers) {
+      // Line endings normalized: a Windows checkout of a package (e.g. git autocrlf) has CRLF ones
       for (const [, name, , body] of fs
         .readFileSync(fileOf(layer), "utf8")
+        .replaceAll("\r\n", "\n")
         .matchAll(pattern)) {
         bodies.set(name, { body, layer });
       }
