@@ -24,7 +24,7 @@ import { glob } from "glob";
 
 // Local imports
 import { generateSchemaTypes } from "./generate_schema_types.js";
-import { inlineFieldComments, loadSchemaTypes } from "./schema_types.js";
+import { inlineFieldComments, loadSchemaTypes, routePythonModule } from "./schema_types.js";
 
 const projectName = path.basename(process.cwd()).toLowerCase().replaceAll("-", "_");
 
@@ -211,7 +211,12 @@ async function generatePythonFile(folderPath, filename, jsonData, fileContent) {
   }
   fs.writeFileSync(
     path.join(folderPath, filename + ".py"),
-    sharedTypes.useSharedPythonTypes(pythonContent),
+    routePythonModule(
+      sharedTypes.useSharedPythonTypes(
+        pythonContent,
+        new Set([quicktypeName(filename), quicktypeName(`${filename}_response`)]),
+      ),
+    ),
   );
 }
 

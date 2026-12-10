@@ -47,7 +47,7 @@
   },
   "scripts": {
     "json": "python3 generate_data_types.py && node generate_schema_types.js",
-    "test": "echo \"Error: no test specified\" && exit 0",
+    "test": "node --test \"tests/**/*.test.js\"",
     "build": "echo \"Error: no test specified\" && exit 0"
   },
   "dependencies": {
