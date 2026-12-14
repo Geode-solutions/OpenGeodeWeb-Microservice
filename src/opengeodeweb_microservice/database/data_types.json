@@ -52,7 +52,9 @@
     "CrossSection",
     "ImplicitStructuralModel",
     "ImplicitCrossSection",
-    "HorizonStack3D"
+    "HorizonStack3D",
+    "Wire",
+    "Well"
   ],
   "GeodeObjectType": [
     "RasterImage2D",
@@ -80,7 +82,9 @@
     "CrossSection",
     "ImplicitStructuralModel",
     "ImplicitCrossSection",
-    "HorizonStack3D"
+    "HorizonStack3D",
+    "Wire",
+    "Well"
   ],
   "ViewerObjectType": [
     "image",
