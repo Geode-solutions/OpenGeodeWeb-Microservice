@@ -3,12 +3,15 @@ from pathlib import Path
 from typing import get_args
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
 from opengeodeweb_microservice.database.connection import (
     ProjectSession,
+    close_database,
+    get_engine,
     get_session,
+    init_database,
     new_session,
 )
 from opengeodeweb_microservice.database.data import Data
@@ -154,3 +157,20 @@ def test_new_session_is_not_a_project_session() -> None:
     with new_session() as session:
         assert isinstance(session, Session)
         assert not isinstance(session, ProjectSession)
+
+
+@pytest.mark.usefixtures("reopen_database")
+def test_replaced_database_is_read_by_an_idle_process(tmp_path: Path) -> None:
+    close_database()
+    db_path = tmp_path / "project.db"
+    init_database(db_path)
+
+    # Another microservice imports a project: it deletes the file, then writes the imported one.
+    # Windows refuses to delete it while a connection is open
+    db_path.unlink()
+    other_process = create_engine(f"sqlite:///{db_path}")
+    with other_process.begin() as connection:
+        connection.execute(text("CREATE TABLE imported (id INTEGER)"))
+    other_process.dispose()
+
+    assert inspect(get_engine()).get_table_names() == ["imported"]
