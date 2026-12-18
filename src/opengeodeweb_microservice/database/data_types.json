@@ -53,6 +53,8 @@
     "ImplicitStructuralModel",
     "ImplicitCrossSection",
     "HorizonStack3D",
+    "Wire",
+    "Well",
     "PhysicalProblem"
   ],
   "GeodeObjectType": [
@@ -82,6 +84,8 @@
     "ImplicitStructuralModel",
     "ImplicitCrossSection",
     "HorizonStack3D",
+    "Wire",
+    "Well",
     "PhysicalProblem"
   ],
   "ViewerObjectType": [
