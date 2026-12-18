@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, scoped_session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from .base import Base
 
@@ -40,6 +41,9 @@ def init_database(db_path: Path = DATABASE_FILENAME, *, create_tables: bool = Tr
     _state.engine = create_engine(
         f"sqlite:///{db_path}",
         connect_args={"check_same_thread": False},
+        # The microservices share the file: an idle connection would prevent another one from
+        # replacing it on Windows, and keep reading the replaced one elsewhere
+        poolclass=NullPool,
     )
     logger.info("Database engine created for %s", db_path)
     _state.scoped_session_registry = scoped_session(
