@@ -45,6 +45,8 @@ GeodeModelType = Literal[
     "ImplicitStructuralModel",
     "ImplicitCrossSection",
     "HorizonStack3D",
+    "Wire",
+    "Well",
 ]
 GeodeObjectType = GeodeImageType | GeodeMeshType | GeodeModelType
 
