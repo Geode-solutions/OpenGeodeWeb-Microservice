@@ -54,7 +54,8 @@
     "ImplicitCrossSection",
     "HorizonStack3D",
     "Wire",
-    "Well"
+    "Well",
+    "PhysicalProblem"
   ],
   "GeodeObjectType": [
     "RasterImage2D",
@@ -84,7 +85,8 @@
     "ImplicitCrossSection",
     "HorizonStack3D",
     "Wire",
-    "Well"
+    "Well",
+    "PhysicalProblem"
   ],
   "ViewerObjectType": [
     "image",
