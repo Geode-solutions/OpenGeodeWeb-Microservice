@@ -100,6 +100,24 @@ def test_data_geode_id_is_not_unique() -> None:
 
 
 @pytest.mark.usefixtures("clean_database")
+def test_data_with_geode_id() -> None:
+    first = Data.create(
+        geode_id=GEODE_ID,
+        geode_object_type="BRep",
+        viewer_object_type="model",
+        viewer_elements_type="default",
+    )
+    Data.create(
+        geode_id="01a08187-2c4c-7e64-85c5-52c3439f0627",
+        geode_object_type="BRep",
+        viewer_object_type="model",
+        viewer_elements_type="default",
+    )
+    assert [data.id for data in Data.with_geode_id(GEODE_ID)] == [first.id]
+    assert Data.with_geode_id("fake_id") == []
+
+
+@pytest.mark.usefixtures("clean_database")
 @pytest.mark.parametrize("image_type", ["RasterImage2D", "RasterImage3D"])
 def test_data_image_viewer_object_type(image_type: GeodeImageType) -> None:
     data = Data.create(

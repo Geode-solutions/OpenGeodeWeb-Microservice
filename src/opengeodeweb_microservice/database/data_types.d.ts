@@ -38,7 +38,8 @@ export type GeodeModelType =
   | "ImplicitCrossSection"
   | "HorizonStack3D"
   | "Wire"
-  | "Well";
+  | "Well"
+  | "PhysicalProblem";
 
 export type GeodeObjectType = GeodeImageType | GeodeMeshType | GeodeModelType;
 

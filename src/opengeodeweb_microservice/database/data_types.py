@@ -47,6 +47,7 @@ GeodeModelType = Literal[
     "HorizonStack3D",
     "Wire",
     "Well",
+    "PhysicalProblem",
 ]
 GeodeObjectType = GeodeImageType | GeodeMeshType | GeodeModelType
 

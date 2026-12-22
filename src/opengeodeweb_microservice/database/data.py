@@ -54,3 +54,10 @@ class Data(Base):
         session = get_session()
         data_query = select(Data).where(Data.id == data_id)
         return session.scalars(data_query).first()
+
+    @staticmethod
+    def with_geode_id(geode_id: GeodeId) -> list[Data]:
+        """Every data of an object: importing the same file twice gives it the same geode id."""
+        session = get_session()
+        data_query = select(Data).where(Data.geode_id == geode_id)
+        return list(session.scalars(data_query).all())
