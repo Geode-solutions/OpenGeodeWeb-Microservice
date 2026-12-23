@@ -2,6 +2,7 @@ import json
 from typing import TYPE_CHECKING
 
 import fastjsonschema
+import pytest
 
 from opengeodeweb_microservice.schemas import (
     ERROR_SCHEMA_PATH,
@@ -10,6 +11,7 @@ from opengeodeweb_microservice.schemas import (
     format_dataclass,
     get_schemas_dict,
     load_schema,
+    schema_validator,
 )
 from tests.schemas_helpers import Inner, Outer
 
@@ -64,3 +66,37 @@ def test_load_schema_without_definitions(tmp_path: Path) -> None:
     (tmp_path / "name.json").write_text(json.dumps(route))
 
     assert load_schema(tmp_path / "name.py") == route
+
+
+def test_schema_validator_compiles_a_schema_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    compiled: list[object] = []
+    compile_schema = fastjsonschema.compile
+
+    def counting_compile(definition: dict[str, object]) -> object:
+        compiled.append(definition)
+        return compile_schema(definition)
+
+    monkeypatch.setattr(fastjsonschema, "compile", counting_compile)
+    schema = {"type": "object", "required": ["name"]}
+    schema_validator(schema)({"name": "value"})
+    with pytest.raises(fastjsonschema.JsonSchemaValueException):
+        schema_validator(schema)({})
+    assert len(compiled) == 1
+
+
+def test_schema_validator_tells_apart_schemas_sharing_an_id() -> None:
+    name_schema = {"$id": "shared", "type": "object", "required": ["name"]}
+    size_schema = {"$id": "shared", "type": "object", "required": ["size"]}
+    schema_validator(name_schema)({"name": "value"})
+    schema_validator(size_schema)({"size": "value"})
+    with pytest.raises(fastjsonschema.JsonSchemaValueException, match="name"):
+        schema_validator(name_schema)({"size": "value"})
+    with pytest.raises(fastjsonschema.JsonSchemaValueException, match="size"):
+        schema_validator(size_schema)({"name": "value"})
+
+
+def test_schema_validator_rejects_a_malformed_schema_on_every_call() -> None:
+    schema = {"type": "not a type"}
+    for _ in range(2):
+        with pytest.raises(fastjsonschema.JsonSchemaDefinitionException):
+            schema_validator(schema)

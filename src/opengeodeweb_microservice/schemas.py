@@ -8,9 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import fastjsonschema  # type: ignore[import-untyped]
 from dataclasses_json import DataClassJsonMixin
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from _typeshed import DataclassInstance
 
 type SchemaDict = dict[str, str]
@@ -95,6 +98,24 @@ def get_schemas_dict(path: Path) -> dict[str, SchemaDict]:
 def load_schema(python_file: Path) -> dict[str, Any]:
     """Load the JSON route schema sitting next to a generated schema module."""
     return _read_schema(python_file.with_suffix(".json"))
+
+
+# Compiled validators, by schema identity: two schemas may share an "$id".
+# The schema is stored too: it keeps its id from being reused.
+_validators: dict[int, tuple[dict[str, Any], Callable[[Any], Any]]] = {}
+
+
+def schema_validator(schema: dict[str, Any]) -> Callable[[Any], Any]:
+    """Validator of a schema, compiled at the first call and then reused.
+
+    Create each schema once, at load time, and never modify it afterwards: a new schema object
+    is compiled and kept again, and a modified one keeps its previous validator.
+    """
+    cached = _validators.get(id(schema))
+    if cached is None:
+        cached = (schema, fastjsonschema.compile(schema))
+        _validators[id(schema)] = cached
+    return cached[1]
 
 
 @dataclass(frozen=True)
